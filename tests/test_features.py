@@ -1,3 +1,4 @@
+import os; os.environ.setdefault('CONVERTITORE_LANG', 'it')  # i testi attesi sono in italiano
 import os,time,json,tempfile,unittest,subprocess
 from pathlib import Path
 from zipfile import ZipFile

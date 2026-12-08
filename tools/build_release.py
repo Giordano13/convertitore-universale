@@ -1,4 +1,4 @@
-"""Windows build: PyInstaller -> Inno Setup -> source archive and hashes."""
+"""Windows build: PyInstaller -> Inno Setup -> source and portable archives and hashes."""
 from pathlib import Path
 import sys,subprocess,os,json,hashlib,shutil,argparse,zipfile
 ROOT=Path(__file__).resolve().parent.parent
@@ -25,6 +25,30 @@ def source_archive(output):
             relative=file.relative_to(ROOT)
             if file.is_file() and not any(part in ('.venv','.git','__pycache__','dist','build','output') for part in relative.parts):archive.write(file,Path('Convertitore_Universale')/relative)
 
+def portable_archive(output):
+    """ZIP to extract and run without installing: app, OCR models, licenses and channel config."""
+    dist=ROOT/'dist/Convertitore'
+    if not (dist/'Convertitore.exe').is_file():raise RuntimeError('Compila prima l\'app con PyInstaller.')
+    base=Path('ConvertitoreUniversale-Portable')
+    extra={ROOT/'LICENSE':'licenses/LICENSE',ROOT/'installer/install_components.ps1':'maintenance/install_components.ps1',
+           ROOT/'release/config.json':'release/config.json',ROOT/'release/support.json':'release/support.json'}
+    for model in (ROOT/'installer/payload/tessdata').iterdir():extra[model]='tessdata/'+model.name
+    third=ROOT/'build/third-party'
+    if third.is_dir():
+        for file in third.rglob('*'):
+            if file.is_file():extra[file]='licenses/'+file.relative_to(third).as_posix()
+    with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:
+        for file in sorted(dist.rglob('*')):
+            if file.is_file():archive.write(file,base/file.relative_to(dist))
+        for source,name in extra.items():archive.write(source,base/name)
+        archive.writestr(str(base/'LEGGIMI-PORTABLE.txt'),
+            'Convertitore Universale '+VERSION+' - versione portable\r\n\r\n'
+            'Estrai tutta la cartella e apri Convertitore.exe. Non serve installare nulla.\r\n'
+            'Le impostazioni restano nel profilo utente di Windows.\r\n'
+            'Audio/video, Office e OCR richiedono FFmpeg, LibreOffice e Tesseract: usa il pulsante Componenti.\r\n\r\n'
+            'Universal Converter - portable edition: extract the whole folder and open Convertitore.exe.\r\n')
+    return output
+
 def find_iscc():
     found=shutil.which('ISCC.exe') or os.environ.get('ISCC_PATH')
     if found and Path(found).is_file():return found
@@ -42,7 +66,7 @@ def build():
     run([sys.executable,'-m','pip','install','-r','requirements-build.txt'])
     run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onedir','--windowed','--name','Convertitore',
          '--paths',ROOT/'app','--collect-all','rawpy','--collect-all','py7zr','--collect-all','pillow_heif','--collect-all','pymupdf',
-         '--hidden-import','PyQt6.QtSvg','--hidden-import','process_worker','--hidden-import','operations',
+         '--hidden-import','PyQt6.QtSvg','--hidden-import','PyQt6.QtNetwork','--hidden-import','process_worker','--hidden-import','operations',
          '--add-binary',str(ROOT/'app/native/file_hash.dll')+';native',
          '--add-data',str(ROOT/'app/assets')+';assets',ROOT/'app/main.py'])
     collect(ROOT/'build/third-party')
@@ -51,6 +75,7 @@ def build():
     installer=ROOT/'output'/('ConvertitoreUniversale-Setup-'+VERSION+'.exe')
     if not installer.is_file():raise RuntimeError('Installer non creato.')
     source_archive(ROOT/'output'/('ConvertitoreUniversale-Sorgenti-'+VERSION+'.zip'))
+    portable_archive(ROOT/'output'/('ConvertitoreUniversale-Portable-'+VERSION+'.zip'))
     files=sorted((ROOT/'output').glob('*'))
     lines=[hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name for f in files if f.is_file() and f.suffix in ('.exe','.zip')]
     (ROOT/'output/SHA256SUMS.txt').write_text('\n'.join(lines)+'\n')

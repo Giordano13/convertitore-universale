@@ -18,6 +18,29 @@ def page_numbers(spec,total):
     return list(dict.fromkeys(result))
 
 
+SHRINK_LEVELS={'light':(150,80),'medium':(120,65),'strong':(96,50)}
+
+
+def shrink_pdf(source,target,level='medium'):
+    """Re-encode large images and clean the file; never returns a bigger PDF."""
+    import pymupdf,shutil
+    dpi,quality=SHRINK_LEVELS.get(level,SHRINK_LEVELS['medium'])
+    original=Path(source).stat().st_size
+    with pymupdf.open(source) as doc:
+        if doc.needs_pass:raise ValueError('PDF protetto da password.')
+        report(.1,'Analisi immagini')
+        try:doc.rewrite_images(dpi_threshold=dpi+20,dpi_target=dpi,quality=quality,lossy=True,lossless=True,bitonal=False,color=True,gray=True)
+        except (AttributeError,TypeError):pass  # PyMuPDF troppo vecchio: solo pulizia senza perdita
+        report(.7,'Salvataggio PDF compresso')
+        doc.save(target,garbage=4,deflate=True,deflate_images=True,deflate_fonts=True,clean=True,use_objstms=1)
+    if Path(target).stat().st_size>=original:
+        shutil.copyfile(source,target)
+        report(1,'Il PDF era già ottimizzato')
+        return original,original
+    report(1,'Compressione completata')
+    return original,Path(target).stat().st_size
+
+
 def execute(operation,sources,target,fmt,options=None):
     options=options or {}
     if not sources:raise ValueError('Seleziona almeno un file.')
@@ -91,6 +114,8 @@ def execute(operation,sources,target,fmt,options=None):
                     raise RuntimeError('Tesseract non ha prodotto il PDF ricercabile. Verifica il componente OCR e i suoi dati PDF.')
                 writer.append(PdfReader(str(base)+'.pdf'));report((i+1)/len(doc),'OCR pagine PDF')
         writer.write(target);return
+    if operation=='shrink_pdf':
+        shrink_pdf(sources[0],target,options.get('shrink_level','medium'));return
     reader=PdfReader(sources[0])
     if reader.is_encrypted:raise ValueError('PDF protetto da password.')
     pages=page_numbers(options.get('pages',''),len(reader.pages))

@@ -2,6 +2,7 @@
 import tempfile,json
 from pathlib import Path
 from datetime import datetime
+from i18n import tr
 from PyQt6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,QListWidget,QListWidgetItem,
     QFileDialog,QLineEdit,QTableWidget,QTableWidgetItem,QHeaderView,QTextEdit,QMessageBox,QSpinBox,QAbstractItemView)
 from PyQt6.QtCore import Qt,QThread,pyqtSignal,QUrl,QSize
@@ -9,13 +10,13 @@ from PyQt6.QtGui import QDesktopServices,QImageReader,QPixmap
 from process_worker import run_job
 from engine import kind
 
-TOOLS=[('Unisci PDF','merge_pdf'),('Dividi PDF in pagine','split_pdf'),('Ruota pagine PDF','rotate_pdf'),
+TOOLS=[('Riduci peso PDF (email e WhatsApp)','shrink_pdf'),('Unisci PDF','merge_pdf'),('Dividi PDF in pagine','split_pdf'),('Ruota pagine PDF','rotate_pdf'),
        ('Comprimi PDF (senza perdita)','compress_pdf'),('Crea PDF ricercabile con OCR','searchable_pdf'),
        ('Immagini → PDF unico','images_pdf'),('Cambia contenitore senza ricomprimere','remux'),('Sostituisci audio del video','replace_audio')]
 
 class ToolsDialog(QDialog):
     def __init__(self,parent,sources):
-        super().__init__(parent);self.setWindowTitle('Strumenti');self.resize(620,600)
+        super().__init__(parent);self.setWindowTitle(tr('Strumenti'));self.resize(620,600)
         layout=QVBoxLayout(self)
         layout.addWidget(QLabel('Scegli uno strumento e ordina i file. Gli originali vengono conservati.'))
         self.operation=QComboBox()
@@ -29,8 +30,11 @@ class ToolsDialog(QDialog):
         for text,delta in [('Su',-1),('Giù',1)]:
             button=QPushButton(text);button.clicked.connect(lambda _,d=delta:self.move(d));row.addWidget(button)
         layout.addLayout(row)
-        self.pages=QLineEdit();self.pages.setPlaceholderText('Pagine: tutte, oppure 1-3,5');layout.addWidget(self.pages)
+        self.pages=QLineEdit();self.pages.setPlaceholderText(tr('Pagine: tutte, oppure 1-3,5'));layout.addWidget(self.pages)
         self.rotation=QComboBox();self.rotation.addItems(['90','180','270']);layout.addWidget(self.rotation)
+        self.shrink_level=QComboBox()
+        for text,code in [('Media: buon compromesso (consigliata)','medium'),('Leggera: qualità quasi identica','light'),('Forte: file più piccolo possibile','strong')]:self.shrink_level.addItem(text,code)
+        layout.addWidget(self.shrink_level)
         self.output=QComboBox();layout.addWidget(self.output)
         self.ocr_language=QComboBox()
         for i in range(parent.language_combo.count()):self.ocr_language.addItem(parent.language_combo.itemText(i),parent.language_combo.itemData(i))
@@ -43,7 +47,7 @@ class ToolsDialog(QDialog):
         for path in paths:
             item=QListWidgetItem(Path(path).name);item.setData(Qt.ItemDataRole.UserRole,str(path));item.setToolTip(str(path));self.files.addItem(item)
     def choose(self):
-        paths,_=QFileDialog.getOpenFileNames(self,'Scegli i file');self.add_paths(paths)
+        paths,_=QFileDialog.getOpenFileNames(self,tr('Scegli i file'));self.add_paths(paths)
     def move(self,delta):
         row=self.files.currentRow();new=row+delta
         if 0<=new<self.files.count():
@@ -52,10 +56,11 @@ class ToolsDialog(QDialog):
         op=self.operation.currentData();self.output.clear()
         formats=['mp4','mkv','mov','avi','webm'] if op=='remux' else ['mp4','mkv'] if op=='replace_audio' else ['pdf.zip'] if op=='split_pdf' else ['pdf']
         self.output.addItems(formats);self.pages.setVisible(op in ('split_pdf','rotate_pdf','compress_pdf'))
-        self.rotation.setVisible(op=='rotate_pdf');self.ocr_language.setVisible(op=='searchable_pdf');self.dpi.setVisible(op=='searchable_pdf')
-        self.description.setText('Primo file: video. Secondo file: nuovo audio. Il risultato termina con la traccia più breve.' if op=='replace_audio' else
+        self.rotation.setVisible(op=='rotate_pdf');self.shrink_level.setVisible(op=='shrink_pdf');self.ocr_language.setVisible(op=='searchable_pdf');self.dpi.setVisible(op=='searchable_pdf')
+        self.description.setText(tr('Riduce le immagini interne e pulisce il file. Se il PDF è già ottimizzato ottieni una copia identica.' if op=='shrink_pdf' else
+                                 'Primo file: video. Secondo file: nuovo audio. Il risultato termina con la traccia più breve.' if op=='replace_audio' else
                                  'Le tracce vengono copiate: il nuovo contenitore deve supportare i codec originali.' if op=='remux' else
-                                 'L’ordine della lista è l’ordine delle pagine. Puoi trascinare i file o usare Su/Giù.')
+                                 'L’ordine della lista è l’ordine delle pagine. Puoi trascinare i file o usare Su/Giù.'))
     def validate(self):
         sources=[self.files.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.files.count())]
         op=self.operation.currentData();categories=[kind(p) for p in sources]
@@ -68,14 +73,14 @@ class ToolsDialog(QDialog):
             QMessageBox.warning(self,'File','Questo strumento richiede immagini.');return
         if op not in ('replace_audio','remux','images_pdf') and not all(c=='pdf' for c in categories):
             QMessageBox.warning(self,'File','Questo strumento richiede PDF.');return
-        if op in ('split_pdf','rotate_pdf','compress_pdf','searchable_pdf') and len(sources)!=1:
+        if op in ('split_pdf','rotate_pdf','compress_pdf','searchable_pdf','shrink_pdf') and len(sources)!=1:
             QMessageBox.warning(self,'File','Scegli un solo PDF.');return
-        self.job=dict(operation=op,sources=sources,format=self.output.currentText(),options=dict(pages=self.pages.text(),rotation=int(self.rotation.currentText()),ocr_language=self.ocr_language.currentData(),dpi=self.dpi.value()))
+        self.job=dict(operation=op,sources=sources,format=self.output.currentText(),options=dict(pages=self.pages.text(),rotation=int(self.rotation.currentText()),ocr_language=self.ocr_language.currentData(),dpi=self.dpi.value(),shrink_level=self.shrink_level.currentData()))
         self.accept()
 
 class HistoryDialog(QDialog):
     def __init__(self,parent):
-        super().__init__(parent);self.setWindowTitle('Cronologia conversioni');self.resize(900,600);self.rows=parent.store.history()
+        super().__init__(parent);self.setWindowTitle(tr('Cronologia conversioni'));self.resize(900,600);self.rows=parent.store.history()
         layout=QVBoxLayout(self);self.table=QTableWidget(len(self.rows),4);self.table.setHorizontalHeaderLabels(['Data','File / operazione','Esito','Peso risultato'])
         self.table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows);self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -110,7 +115,7 @@ class PreviewThread(QThread):
 
 class ComparisonDialog(QDialog):
     def __init__(self,parent,source,fmt,options):
-        super().__init__(parent);self.setWindowTitle('Confronto prima / dopo');self.resize(1000,570)
+        super().__init__(parent);self.setWindowTitle(tr('Confronto prima / dopo'));self.resize(1000,570)
         self.source=source;self.fmt=fmt;self.options=options;self.directory=tempfile.TemporaryDirectory();self.worker=None
         layout=QVBoxLayout(self);columns=QHBoxLayout();self.before=QLabel();self.after=QLabel()
         for label in (self.before,self.after):label.setAlignment(Qt.AlignmentFlag.AlignCenter);label.setMinimumSize(350,320);columns.addWidget(label,1)
@@ -122,20 +127,20 @@ class ComparisonDialog(QDialog):
         reader=QImageReader(str(path));size=reader.size();reader.setAutoTransform(True)
         if size.isValid():reader.setScaledSize(size.scaled(QSize(450,350),Qt.AspectRatioMode.KeepAspectRatio))
         image=reader.read()
-        if image.isNull():label.setText('Anteprima non disponibile per questo formato.')
+        if image.isNull():label.setText(tr('Anteprima non disponibile per questo formato.'))
         else:label.setPixmap(QPixmap.fromImage(image).scaled(QSize(450,350),Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
     def render(self):
         if self.worker:return
         from engine import reserve_output
         options=dict(self.options,quality=self.quality.value());target=reserve_output(self.directory.name,'preview',self.fmt)
-        self.summary.setText('Preparazione della vera conversione…');self.refresh.setEnabled(False)
+        self.summary.setText(tr('Preparazione della vera conversione…'));self.refresh.setEnabled(False)
         self.worker=PreviewThread(dict(operation='convert',sources=[self.source],format=self.fmt,options=options),target)
         self.worker.ready.connect(self.ready);self.worker.finished.connect(self.finished);self.worker.start()
     def ready(self,success,value):
         if success:
             self.show_image(self.after,value);a=Path(self.source).stat().st_size;b=Path(value).stat().st_size
-            self.summary.setText(f'Originale: {a/1024:.1f} KB  →  Risultato: {b/1024:.1f} KB. Qualità {self.quality.value()}%.')
-        else:self.summary.setText(value)
+            self.summary.setText(tr(f'Originale: {a/1024:.1f} KB  →  Risultato: {b/1024:.1f} KB. Qualità {self.quality.value()}%.'))
+        else:self.summary.setText(tr(value))
     def finished(self):self.worker.deleteLater();self.worker=None;self.refresh.setEnabled(True)
     def closeEvent(self,event):
         if self.worker:
@@ -148,12 +153,12 @@ class ComparisonDialog(QDialog):
 
 class InfoDialog(QDialog):
     def __init__(self,parent,source,checksum=False):
-        super().__init__(parent);self.setWindowTitle('Informazioni file');self.resize(780,580)
+        super().__init__(parent);self.setWindowTitle(tr('Informazioni file'));self.resize(780,580)
         self.directory=tempfile.TemporaryDirectory();layout=QVBoxLayout(self);self.text=QTextEdit();self.text.setReadOnly(True);self.text.setPlainText('Lettura delle informazioni…');layout.addWidget(self.text)
         self.hash_value=None;self.expected=None
         if checksum:
-            self.setWindowTitle('Verifica integrità SHA-256')
-            self.expected=QLineEdit();self.expected.setPlaceholderText('Incolla l’impronta SHA-256 attesa (facoltativo)');layout.addWidget(self.expected)
+            self.setWindowTitle(tr('Verifica integrità SHA-256'))
+            self.expected=QLineEdit();self.expected.setPlaceholderText(tr('Incolla l’impronta SHA-256 attesa (facoltativo)'));layout.addWidget(self.expected)
             self.verification=QLabel('Calcolo dell’impronta in corso…');self.verification.setWordWrap(True);layout.addWidget(self.verification)
             self.expected.textChanged.connect(self.compare_hash)
         self.worker=PreviewThread(dict(operation='file_info',sources=[source],format='json',options={'checksum':checksum}),Path(self.directory.name)/'info.json')
@@ -165,15 +170,15 @@ class InfoDialog(QDialog):
             if self.expected is not None:self.compare_hash()
         else:
             self.text.setPlainText(value)
-            if self.expected is not None:self.verification.setText('Impronta non disponibile: leggi il dettaglio dell’errore.')
+            if self.expected is not None:self.verification.setText(tr('Impronta non disponibile: leggi il dettaglio dell’errore.'))
     def compare_hash(self):
         import re
         if not self.hash_value:return
         expected=self.expected.text().strip().lower()
-        if not expected:self.verification.setText('Impronta calcolata. Incolla un valore atteso per confrontarlo.')
-        elif not re.fullmatch('[0-9a-f]{64}',expected):self.verification.setText('Servono 64 caratteri esadecimali (0–9, a–f).')
-        elif expected==self.hash_value:self.verification.setText('Corrispondenza confermata: le impronte SHA-256 coincidono.')
-        else:self.verification.setText('Le impronte NON coincidono. Il file è diverso da quello atteso.')
+        if not expected:self.verification.setText(tr('Impronta calcolata. Incolla un valore atteso per confrontarlo.'))
+        elif not re.fullmatch('[0-9a-f]{64}',expected):self.verification.setText(tr('Servono 64 caratteri esadecimali (0–9, a–f).'))
+        elif expected==self.hash_value:self.verification.setText(tr('Corrispondenza confermata: le impronte SHA-256 coincidono.'))
+        else:self.verification.setText(tr('Le impronte NON coincidono. Il file è diverso da quello atteso.'))
     def closeEvent(self,event):
         self.worker.requestInterruption()
         if not self.worker.wait(5000):event.ignore();return
