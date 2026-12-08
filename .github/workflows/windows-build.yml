@@ -1,12 +1,19 @@
 name: Crea setup Windows (bozza)
 on:
   workflow_dispatch:
+    inputs:
+      pubblica:
+        description: 'Pubblica la release su GitHub dopo build e test (solo dal ramo main)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -47,11 +54,18 @@ jobs:
           python -m unittest discover -s tests -p test_new_formats.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p test_reliability.py -v
-      - name: Test dell'interfaccia
+      - name: Test dell'interfaccia, della lingua inglese e della finestra unica
         env:
           PYTHONPATH: app
           QT_QPA_PLATFORM: offscreen
-        run: python -m unittest discover -s tests -p test_gui.py -v
+        run: |
+          python -m unittest discover -s tests -p test_gui.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_i18n.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_single_instance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_shrink.py -v
       - name: Installa Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Compila app e setup
@@ -62,9 +76,25 @@ jobs:
           $version = python -c "import sys;sys.path.insert(0,'app');from version import VERSION;print(VERSION)"
           $download = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/ConvertitoreUniversale-Setup-$version.exe"
           python tools/make_manifest.py --installer "output/ConvertitoreUniversale-Setup-$version.exe" --download-url "$download" --output output/update.json
+          python tools/make_winget.py --installer "output/ConvertitoreUniversale-Setup-$version.exe" --url "$download" --output output/winget
       - name: Conserva i file da revisionare
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: Convertitore-Windows-da-verificare
           path: output/*
           retention-days: 14
+      - name: Pubblica la release
+        if: ${{ inputs.pubblica && github.ref == 'refs/heads/main' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = python -c "import sys;sys.path.insert(0,'app');from version import VERSION;print(VERSION)"
+          $notes = "docs/NOTE_RELEASE_$version.md"
+          if (-not (Test-Path $notes)) { throw "Mancano le note di rilascio $notes" }
+          gh release create "v$version" --target "$env:GITHUB_SHA" --title "Convertitore Universale $version" --notes-file $notes `
+            "output/ConvertitoreUniversale-Setup-$version.exe" "output/ConvertitoreUniversale-Portable-$version.zip" `
+            "output/ConvertitoreUniversale-Sorgenti-$version.zip" output/SHA256SUMS.txt output/update.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Output "--- update.json da copiare in release/update.json ---"
+          Get-Content output/update.json

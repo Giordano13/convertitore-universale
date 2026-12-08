@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from i18n import tr, translate_tree, install as install_translations
 from PyQt6.QtWidgets import QApplication, QMainWindow, QFileDialog, QTableWidgetItem, QMessageBox, QLineEdit, QPushButton, QComboBox, QInputDialog
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSettings, QUrl, QSize, QSignalBlocker, QStandardPaths, QTimer
 from PyQt6.QtGui import QDesktopServices, QShortcut, QKeySequence, QImageReader, QPixmap, QColor
@@ -45,12 +46,13 @@ class Worker(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('Convertitore Universale — v'+VERSION)
+        self.setWindowTitle(tr('Convertitore Universale — v'+VERSION))
         self.resize(1280, 840)
         self.setMinimumSize(920, 680)
         self.files = []
         self.worker = None
         self.retry_jobs = []
+        self.pending_files = []
         self.settings = QSettings('Giordano', 'ConvertitoreUniversale')
         self.output_folder = ''
         self.current_category = 'all'
@@ -63,6 +65,7 @@ class MainWindow(QMainWindow):
         self.watch_timer=QTimer(self);self.watch_timer.setInterval(2000);self.watch_timer.timeout.connect(self.poll_watch)
         build_interface(self)
         add_features(self)
+        translate_tree(self)
         self.search_action = self.search.addAction(icon('search'), QLineEdit.ActionPosition.LeadingPosition)
         for key, callback in [('Ctrl+O', self.open_files), ('Ctrl+Return', self.start_conversion), ('Delete', self.remove_files)]:
             shortcut = QShortcut(QKeySequence(key), self.table if key == 'Delete' else self)
@@ -115,10 +118,10 @@ class MainWindow(QMainWindow):
         self.empty_icon.setPixmap(pixmap('files', colors['muted'], 44))
         self.drop_zone.symbol.setPixmap(pixmap('upload', colors['accent'], 36))
         opposite = 'light' if self.theme == 'dark' else 'dark'
-        self.theme_btn.setText('Tema chiaro' if opposite == 'light' else 'Tema scuro')
+        self.theme_btn.setText(tr('Tema chiaro' if opposite == 'light' else 'Tema scuro'))
         self.theme_btn.setIcon(icon('sun' if opposite == 'light' else 'moon', colors['muted'], 18))
         self.compact_theme.setIcon(self.theme_btn.icon())
-        self.compact_theme.setToolTip(self.theme_btn.text())
+        self.compact_theme.setToolTip(tr(self.theme_btn.text()))
         self.search_action.setIcon(icon('search', colors['muted'], 18))
         for row, path in enumerate(self.files):
             self.table.item(row, 0).setIcon(icon(category_icon(kind(path)), colors['muted']))
@@ -150,7 +153,7 @@ class MainWindow(QMainWindow):
         # Hidden rows cannot stay selected or enter a conversion batch.
         for row, path in enumerate(self.files):
             show = (self.current_category == 'all' or kind(path) in groups.get(self.current_category, set())) and query in Path(path).name.casefold()
-            status=self.table.item(row,3).text()
+            status=self.status_code(row)
             selected_status=self.status_filter.currentData()
             if selected_status=='done':show=show and status=='Fatto'
             elif selected_status=='error':show=show and status.startswith('Errore')
@@ -162,18 +165,18 @@ class MainWindow(QMainWindow):
                     item=self.table.item(row, col)
                     if item:item.setSelected(False)
         self.no_results.setVisible(bool(self.files) and not visible)
-        self.queue_badge.setText(f'{visible} / {len(self.files)} file' if visible != len(self.files) else f'{visible} file')
+        self.queue_badge.setText(tr(f'{visible} / {len(self.files)} file' if visible != len(self.files) else f'{visible} file'))
         self.refresh_dashboard()
 
     def refresh_dashboard(self):
         self.queue_stack.setCurrentIndex(1 if self.files else 0)
         count = len(self.rows())
         for key, value in [('loaded',len(self.files)), ('selected',count), ('success',self.session_successes), ('error',self.session_errors)]:
-            self.stat_values[key].setText(str(value))
-        self.selection_badge.setText(f'{count} file')
+            self.stat_values[key].setText(tr(str(value)))
+        self.selection_badge.setText(tr(f'{count} file'))
         self.remove_btn.setEnabled(bool(count) and self.worker is None)
         self.clear_btn.setEnabled(bool(self.files) and self.worker is None)
-        self.queue_summary.setText(f'{count} file selezionati · Ctrl o Shift per selezionare più righe.' if count else 'Seleziona una riga per vedere i formati disponibili.')
+        self.queue_summary.setText(tr(f'{count} file selezionati · Ctrl o Shift per selezionare più righe.' if count else 'Seleziona una riga per vedere i formati disponibili.'))
         self.update_selection_preview()
 
     def update_selection_preview(self):
@@ -183,17 +186,17 @@ class MainWindow(QMainWindow):
         colors = PALETTES[self.theme]
         self.preview.setPixmap(pixmap('files', colors['muted'], 40))
         if not selected:
-            self.selection_summary.setText('Nessun file selezionato')
-            self.selection_detail.setText('Scegli una riga dalla coda.')
+            self.selection_summary.setText(tr('Nessun file selezionato'))
+            self.selection_detail.setText(tr('Scegli una riga dalla coda.'))
             return
         paths = [self.files[r] for r in selected if r < len(self.files)]
         if len(paths) != 1:
-            self.selection_summary.setText(f'{len(paths)} file selezionati')
-            self.selection_detail.setText('Vengono mostrati solo i formati compatibili con tutta la selezione.')
+            self.selection_summary.setText(tr(f'{len(paths)} file selezionati'))
+            self.selection_detail.setText(tr('Vengono mostrati solo i formati compatibili con tutta la selezione.'))
             return
         path = paths[0]
-        self.selection_summary.setText(Path(path).name)
-        self.selection_detail.setText(f'{Path(path).suffix.lstrip(".").upper()} · {self.table.item(selected[0], 2).text()}')
+        self.selection_summary.setText(tr(Path(path).name))
+        self.selection_detail.setText(tr(f'{Path(path).suffix.lstrip(".").upper()} · {self.table.item(selected[0], 2).text()}'))
         self.preview.setPixmap(pixmap(category_icon(kind(path)), colors['accent'], 42))
         if kind(path) in ('image', 'vector'):
             reader = QImageReader(path)
@@ -205,11 +208,19 @@ class MainWindow(QMainWindow):
                 if not image.isNull():
                     self.preview.setPixmap(QPixmap.fromImage(image).scaled(QSize(248,78), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
+    def status_code(self, row):
+        item = self.table.item(row, 3)
+        if item is None:
+            return ''
+        return item.data(Qt.ItemDataRole.UserRole) or item.text()
+
     def decorate_status(self, row):
         item = self.table.item(row, 3)
         if item is None:
             return
-        text = item.text()
+        text = self.status_code(row)
+        item.setData(Qt.ItemDataRole.UserRole, text)
+        item.setText(tr(text))
         colors = PALETTES[self.theme]
         if text == 'Fatto':
             name, color = 'check', colors['success']
@@ -224,11 +235,11 @@ class MainWindow(QMainWindow):
 
     def update_progress_caption(self, value=0):
         if self.worker is not None:
-            self.progress_caption.setText(f'{value} / {self.total_jobs} file')
+            self.progress_caption.setText(tr(f'{value} / {self.total_jobs} file'))
         elif hasattr(self, 'completed') and self.completed:
-            self.progress_caption.setText(f'{self.successes} riusciti')
+            self.progress_caption.setText(tr(f'{self.successes} riusciti'))
         else:
-            self.progress_caption.setText('Pronto')
+            self.progress_caption.setText(tr('Pronto'))
 
     def open_results(self):
         if self.output_folder:
@@ -236,7 +247,7 @@ class MainWindow(QMainWindow):
 
     def update_responsive_layout(self):
         compact = self.width() < 1120
-        self.hero_title.setText('Convertitore Universale' if compact else 'I tuoi file, nel formato giusto.')
+        self.hero_title.setText(tr('Convertitore Universale' if compact else 'I tuoi file, nel formato giusto.'))
         self.hero_subtitle.setVisible(not compact)
         self.sidebar.setVisible(not compact)
         self.compact_tools.setVisible(compact)
@@ -297,8 +308,8 @@ class MainWindow(QMainWindow):
             row = self.table.rowCount()
             self.table.insertRow(row)
             for col, value in enumerate((Path(path).name, CATEGORY_LABELS.get(kind(path), 'Non supportato'), (f'{size / 1048576:.1f} MB' if size >= 1048576 else f'{size / 1024:.1f} KB' if size >= 1024 else f'{size} B'), 'In attesa')):
-                item = QTableWidgetItem(value)
-                item.setToolTip(path if col == 0 else value)
+                item = QTableWidgetItem(value if col in (0, 2, 3) else tr(value))
+                item.setToolTip(path if col == 0 else tr(value))
                 if col == 0:
                     item.setIcon(icon(category_icon(kind(path)), PALETTES[self.theme]['muted']))
                 self.table.setItem(row, col, item)
@@ -326,7 +337,7 @@ class MainWindow(QMainWindow):
         self.files.clear()
         self.apply_filter()
         self.selection_changed()
-        self.status.setText('Aggiungi i file per iniziare.')
+        self.status.setText(tr('Aggiungi i file per iniziare.'))
 
     def selection_changed(self):
         paths = [self.files[r] for r in self.rows() if r < len(self.files)]
@@ -344,11 +355,11 @@ class MainWindow(QMainWindow):
         self.format_combo.setEnabled(bool(choices) and self.worker is None)
         self.format_changed()
         if paths and not choices and not self.mixed_check.isChecked():
-            self.status.setText('Nessun formato comune: seleziona file compatibili. Il tipo sconosciuto non è ancora supportato.')
+            self.status.setText(tr('Nessun formato comune: seleziona file compatibili. Il tipo sconosciuto non è ancora supportato.'))
         elif paths and self.worker is None:
-            self.status.setText(f'{len(paths)} file pronti. Scegli il formato e avvia la conversione.')
+            self.status.setText(tr(f'{len(paths)} file pronti. Scegli il formato e avvia la conversione.'))
         elif not paths and self.worker is None:
-            self.status.setText('Seleziona i file da convertire.' if self.files else 'Aggiungi i file per iniziare.')
+            self.status.setText(tr('Seleziona i file da convertire.' if self.files else 'Aggiungi i file per iniziare.'))
         self.refresh_dashboard()
 
     def format_changed(self):
@@ -383,7 +394,7 @@ class MainWindow(QMainWindow):
             hints.append('Conversione del testo: immagini e impaginazione originali non vengono ricostruite.')
         if 'subtitle' in categories:
             hints.append('SRT/VTT testuali. Le impostazioni di posizione VTT non vengono convertite in SRT.')
-        self.format_hint.setText(' '.join(hints))
+        self.format_hint.setText(' '.join(tr(h) for h in hints))
         self.format_hint.setVisible(bool(hints))
 
     def collect_options(self):
@@ -411,7 +422,7 @@ class MainWindow(QMainWindow):
         return result
 
     def choose_output(self):
-        return QFileDialog.getExistingDirectory(self,'Cartella di destinazione',self.settings.value('output_folder',''))
+        return QFileDialog.getExistingDirectory(self,tr('Cartella di destinazione'),self.settings.value('output_folder',''))
 
     def start_conversion(self):
         if self.worker is not None or not self.rows():return
@@ -435,11 +446,11 @@ class MainWindow(QMainWindow):
         self.output_folder=folder;self.settings.setValue('output_folder',folder)
         self.completed=self.successes=self.errors=self.cancelled=0;self.total_jobs=len(jobs);self.batch={j['row']:j for j in jobs}
         self.progress.setRange(0,100);self.progress.setValue(0)
-        for job in jobs:self.table.setItem(job['row'],3,QTableWidgetItem('In coda…'))
+        for job in jobs:self.table.setItem(job['row'],3,QTableWidgetItem('In coda…'));self.decorate_status(job['row'])
         self.worker=Worker(jobs);self.worker.result.connect(self.on_result);self.worker.active.connect(self.on_active)
         self.worker.progress.connect(self.on_progress);self.worker.finished.connect(self.on_finished)
         for widget in self.busy_widgets():widget.setEnabled(False)
-        self.cancel_btn.setEnabled(True);self.status.setText('Conversione in corso…');self.worker.start()
+        self.cancel_btn.setEnabled(True);self.status.setText(tr('Conversione in corso…'));self.worker.start()
 
     def busy_widgets(self):
         return [self.open_btn,self.remove_btn,self.clear_btn,self.retry_btn,self.drop_zone,self.table,self.format_combo,self.options_scroll,
@@ -462,8 +473,8 @@ class MainWindow(QMainWindow):
         else:self.progress.setRange(0,100);self.progress.setValue(round(fraction*100))
         percentage=f'{fraction*100:.0f}%' if fraction is not None else 'In corso'
         remaining=f' · circa {eta:.0f} s rimanenti' if eta is not None else ''
-        self.progress_caption.setText(f'{percentage}{remaining} · {self.completed}/{self.total_jobs} file')
-        self.status.setText(f'{Path(self.files[row]).name}: {phase}')
+        self.progress_caption.setText(tr(f'{percentage}{remaining} · {self.completed}/{self.total_jobs} file'))
+        self.status.setText(tr(f'{Path(self.files[row]).name}: {phase}'))
 
     def apply_preset(self,name):
         values=self.store.recipes().get(name.removeprefix('Sequenza: '),{}) if name.startswith('Sequenza: ') else PRESETS.get(name,{})
@@ -475,7 +486,7 @@ class MainWindow(QMainWindow):
             for control,key in [(self.target_mb,'target_mb'),(self.trim_start,'start'),(self.trim_end,'end')]:control.setValue(values.get(key,0))
             self.speed_spin.setValue(round(values.get('speed',1)*100));self.denoise_check.setChecked(values.get('denoise',False))
             self.metadata_combo.setCurrentIndex(max(0,self.metadata_combo.findData(values.get('metadata','remove'))))
-            self.watermark_text.setText(values.get('watermark_text',''));self.watermark_logo.setText(values.get('watermark_logo',''))
+            self.watermark_text.setText(tr(values.get('watermark_text','')));self.watermark_logo.setText(tr(values.get('watermark_logo','')))
             self.watermark_opacity.setValue(values.get('watermark_opacity',70));self.crop_check.setChecked(bool(values.get('crop')))
             for control,value in zip(self.crop_spins,values.get('crop',[0,0,500,500])):control.setValue(value)
             self.ocr_check.setChecked(values.get('ocr',False));self.language_combo.setCurrentIndex(max(0,self.language_combo.findData(values.get('ocr_language','ita+eng'))))
@@ -497,16 +508,16 @@ class MainWindow(QMainWindow):
         name,ok=QInputDialog.getText(self,'Salva sequenza','Nome della sequenza:')
         if ok and name.strip():
             name=name.strip();values=self.collect_options();values['recipe_format']=self.format_combo.currentData();self.store.save_recipe(name,values);label='Sequenza: '+name
-            if self.preset_combo.findText(label)<0:self.preset_combo.addItem(label)
-            self.preset_combo.setCurrentText(label)
+            if self.preset_combo.findData(label)<0:self.preset_combo.addItem(tr(label),label)
+            self.preset_combo.setCurrentIndex(self.preset_combo.findData(label))
 
     def choose_logo(self):
-        path,_=QFileDialog.getOpenFileName(self,'Logo filigrana','','Immagini (*.png *.jpg *.webp)')
-        if path:self.watermark_logo.setText(path)
+        path,_=QFileDialog.getOpenFileName(self,tr('Logo filigrana'),'','Immagini (*.png *.jpg *.webp)')
+        if path:self.watermark_logo.setText(tr(path))
 
     def open_folder(self):
         if self.worker:return
-        folder=QFileDialog.getExistingDirectory(self,'Importa cartella e sottocartelle')
+        folder=QFileDialog.getExistingDirectory(self,tr('Importa cartella e sottocartelle'))
         if folder:self.add_files([folder])
 
     def open_tools(self):
@@ -544,8 +555,8 @@ class MainWindow(QMainWindow):
     def toggle_watch(self):
         if self.worker:return
         if self.monitor:
-            self.watch_timer.stop();self.monitor=None;self.watch_btn.setText('Sorveglia cartella');return
-        source=QFileDialog.getExistingDirectory(self,'Cartella da sorvegliare: solo nuovi file')
+            self.watch_timer.stop();self.monitor=None;self.watch_btn.setText(tr('Sorveglia cartella'));return
+        source=QFileDialog.getExistingDirectory(self,tr('Cartella da sorvegliare: solo nuovi file'))
         if not source:return
         output=self.choose_output()
         if not output:return
@@ -555,9 +566,9 @@ class MainWindow(QMainWindow):
             try:self.output_stem('esempio.txt',1)
             except ValueError as error:self.monitor=None;QMessageBox.warning(self,'Nome risultato',str(error));return
         self.watch_count=0
-        self.watch_options=self.collect_options();self.watch_naming=self.naming_check.isChecked();self.watch_pattern=self.naming_pattern.text();self.watch_preserve=self.preserve_check.isChecked();self.watch_audio_only=self.preset_combo.currentText()=='Solo audio'
-        self.watch_recipe_format=self.watch_options.get('recipe_format') or (self.format_combo.currentData() if self.preset_combo.currentText().startswith('Sequenza: ') else None)
-        self.watch_btn.setText('Ferma sorveglianza');self.watch_timer.start();self.status.setText('Sorveglianza attiva mentre l’app è aperta. Copia nuovi file nella cartella.')
+        self.watch_options=self.collect_options();self.watch_naming=self.naming_check.isChecked();self.watch_pattern=self.naming_pattern.text();self.watch_preserve=self.preserve_check.isChecked();self.watch_audio_only=self.preset_combo.currentData()=='Solo audio'
+        self.watch_recipe_format=self.watch_options.get('recipe_format') or (self.format_combo.currentData() if (self.preset_combo.currentData() or '').startswith('Sequenza: ') else None)
+        self.watch_btn.setText(tr('Ferma sorveglianza'));self.watch_timer.start();self.status.setText(tr('Sorveglianza attiva mentre l’app è aperta. Copia nuovi file nella cartella.'))
 
     def poll_watch(self):
         if not self.monitor or self.worker:return
@@ -581,7 +592,7 @@ class MainWindow(QMainWindow):
         if self.worker is not None:
             self.worker.requestInterruption()
             self.cancel_btn.setEnabled(False)
-            self.status.setText('Annullamento del file in corso…')
+            self.status.setText(tr('Annullamento del file in corso…'))
 
     def on_active(self, row):
         self.progress.setRange(0,0)
@@ -596,9 +607,9 @@ class MainWindow(QMainWindow):
         self.session_errors += int(success is False)
         self.errors += int(success is False);self.cancelled += int(success is None)
         try:self.store.add_history(self.batch[row],success,message)
-        except OSError:self.status.setText('Conversione terminata, ma la cronologia non è stata salvata.')
+        except OSError:self.status.setText(tr('Conversione terminata, ma la cronologia non è stata salvata.'))
         item = QTableWidgetItem('Fatto' if success else 'Annullato' if success is None else 'Errore — apri dettagli')
-        item.setToolTip(message)
+        item.setToolTip(tr(message))
         self.table.setItem(row, 3, item)
         self.decorate_status(row)
         self.refresh_dashboard()
@@ -610,7 +621,7 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.cancel_btn.setEnabled(False)
         for row in range(self.table.rowCount()):
-            if self.table.item(row, 3).text() == 'In coda…':
+            if self.status_code(row) == 'In coda…':
                 if row in self.batch:self.retry_jobs.append(dict(self.batch[row]))
                 self.table.setItem(row, 3, QTableWidgetItem('Annullato'))
                 self.decorate_status(row)
@@ -626,16 +637,39 @@ class MainWindow(QMainWindow):
             button.setEnabled(True)
         self.update_progress_caption(self.completed)
         prefix = 'Coda fermata' if cancelled else 'Completato'
-        self.status.setText(f'{prefix}: {self.successes} riusciti, {self.errors} errori, {self.total_jobs - self.completed + self.cancelled} annullati. Doppio clic sullo stato per dettagli.')
+        self.status.setText(tr(f'{prefix}: {self.successes} riusciti, {self.errors} errori, {self.total_jobs - self.completed + self.cancelled} annullati. Doppio clic sullo stato per dettagli.'))
+        if self.pending_files:
+            waiting, self.pending_files = self.pending_files, []
+            self.add_files(waiting)
 
     def details(self, item):
         status = self.table.item(item.row(), 3)
         if status and status.toolTip():
             QMessageBox.information(self, 'Dettagli conversione', status.toolTip())
 
+    def receive_files(self, paths):
+        """Files from the Explorer context menu, Send to, or a second launch."""
+        if self.isMinimized():self.showNormal()
+        self.raise_();self.activateWindow()
+        if not paths:return
+        if self.worker is not None:
+            self.pending_files.extend(paths)
+            self.status.setText(tr(f'{len(self.pending_files)} file in attesa: verranno aggiunti al termine della conversione.'))
+            return
+        self.add_files(paths)
+        self.select_rows([self.files.index(p) for p in (str(Path(x).resolve()) for x in paths) if p in self.files])
+
+    def select_rows(self, rows):
+        if not rows:return
+        from PyQt6.QtCore import QItemSelectionModel
+        self.table.clearSelection();model=self.table.selectionModel()
+        flags=QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows
+        for row in rows:
+            if not self.table.isRowHidden(row):model.select(self.table.model().index(row,0),flags)
+
     def closeEvent(self, event):
         if self.worker is not None:
-            self.status.setText('Attendi la fine della conversione prima di chiudere.')
+            self.status.setText(tr('Attendi la fine della conversione prima di chiudere.'))
             event.ignore()
         else:
             event.accept()
@@ -643,14 +677,27 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    from single_instance import SingleInstance, send_to_primary, files_from_arguments
+    paths = files_from_arguments(sys.argv[1:])
+    instance = SingleInstance()
+    if not instance.acquire():
+        # Another window is open: hand over the files (also brings it to front).
+        if send_to_primary(paths):
+            sys.exit(0)
     if sys.platform=='win32':
         import ctypes
         # Keep the handle alive until process exit so setup can detect a running app.
         main.mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'ConvertitoreUniversaleDesktop')
     app.setStyle('Fusion')
+    install_translations(app)
     window = MainWindow()
+    instance.files_received.connect(window.receive_files)
     window.show()
-    sys.exit(app.exec())
+    if paths:
+        QTimer.singleShot(0, lambda: window.receive_files(paths))
+    code = app.exec()
+    instance.release()
+    sys.exit(code)
 
 if __name__ == '__main__':
     import multiprocessing

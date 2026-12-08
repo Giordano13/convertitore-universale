@@ -1,3 +1,4 @@
+import os; os.environ.setdefault('CONVERTITORE_LANG', 'it')  # i testi attesi sono in italiano
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import tempfile
@@ -228,7 +229,7 @@ class GuiTests(unittest.TestCase):
         previous=window.settings.value('update_url','')
         with tempfile.TemporaryDirectory() as directory:
             url='https://updates.example.org/Setup.exe';binary=b'MZ'+b'update-test'*20
-            release=dict(product_id=PRODUCT_ID,version='2.2.0',platform='windows-x64',download_url=url,size=len(binary),sha256=hashlib.sha256(binary).hexdigest(),notes='New version')
+            release=dict(product_id=PRODUCT_ID,version='2.3.0',platform='windows-x64',download_url=url,size=len(binary),sha256=hashlib.sha256(binary).hexdigest(),notes='New version')
             dialog=UpdateDialog(window);dialog.show();dialog.url.setText('https://updates.example.org/update.json')
             def finish():
                 loop=QEventLoop();dialog.worker.finished.connect(loop.quit);QTimer.singleShot(10000,loop.quit);loop.exec();self.assertIsNone(dialog.worker)

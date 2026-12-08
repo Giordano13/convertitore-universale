@@ -4,6 +4,7 @@ PRESETS={
     'Alta qualità':{'quality':98,'width':None,'height':None,'bitrate':'320k','fps':None},
     'Solo audio':{'audio_only':True,'bitrate':'192k'},
     'Immagini per il web':{'quality':80,'width':1600,'height':1600},
+    'Email e WhatsApp':{'quality':72,'width':1600,'height':1600,'bitrate':'128k','fps':30},
 }
 
 

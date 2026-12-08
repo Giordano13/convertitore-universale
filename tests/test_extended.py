@@ -1,3 +1,4 @@
+import os; os.environ.setdefault('CONVERTITORE_LANG', 'it')  # i testi attesi sono in italiano
 import json
 import shutil
 import tempfile

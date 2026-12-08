@@ -1,9 +1,11 @@
 """Desktop layout built from native Qt widgets."""
+from i18n import tr
 from PyQt6.QtWidgets import (QWidget,QFrame,QLabel,QPushButton,QVBoxLayout,QHBoxLayout,QGridLayout,
     QComboBox,QSpinBox,QCheckBox,QTableWidget,QHeaderView,QAbstractItemView,QLineEdit,QScrollArea,
     QSplitter,QStackedWidget,QProgressBar,QSizePolicy,QButtonGroup,QFileDialog)
 from PyQt6.QtCore import Qt, pyqtSignal, QSize
 from ui_icons import pixmap
+from version import VERSION
 
 
 def label(text='', name='muted', parent=None):
@@ -53,7 +55,7 @@ class DropZone(QFrame):
             self.filesDropped.emit(paths);event.acceptProposedAction()
         self.set_dragging(False)
     def choose_files(self):
-        paths,_=QFileDialog.getOpenFileNames(self,'Scegli uno o più file')
+        paths,_=QFileDialog.getOpenFileNames(self,tr('Scegli uno o più file'))
         if paths:self.filesDropped.emit(paths)
     def mousePressEvent(self,event):
         if event.button()==Qt.MouseButton.LeftButton:self.choose_files()
@@ -70,7 +72,7 @@ def build_interface(w):
     brand=QHBoxLayout();brand.setSpacing(8)
     w.brand_icon=label();w.brand_icon.setFixedSize(28,28)
     brand.addWidget(w.brand_icon);brand.addWidget(label('Converti','brand'));nav.addLayout(brand)
-    nav.addWidget(label('UNIVERSALE  /  2.1','caption'));nav.addSpacing(30)
+    nav.addWidget(label('UNIVERSALE  /  '+'.'.join(VERSION.split('.')[:2]),'caption'));nav.addSpacing(30)
     nav.addWidget(label('LA TUA CODA','eyebrow'))
     w.nav_group=QButtonGroup(w);w.nav_group.setExclusive(True);w.nav_buttons={}
     for key,title,symbol in [('all','Tutti i file','files'),('image','Immagini','image'),('media','Audio e video','media'),('document','Documenti','document'),('data','Tabelle e dati','document'),('archive','Archivi','archive')]:
@@ -81,6 +83,13 @@ def build_interface(w):
     w.tools_btn=QPushButton('Componenti');w.tools_btn.setObjectName('quiet');w.tools_btn.setProperty('icon_name','settings')
     w.tools_btn.clicked.connect(w.check_dependencies);nav.addWidget(w.tools_btn)
     w.update_btn=QPushButton('Aggiornamenti');w.update_btn.setObjectName('quiet');w.update_btn.clicked.connect(w.open_updates);nav.addWidget(w.update_btn)
+    w.donate_btn=QPushButton('♥ Sostieni');w.donate_btn.setObjectName('quiet');w.donate_btn.clicked.connect(w.open_support)
+    w.donate_btn.setToolTip('Una donazione volontaria aiuta lo sviluppo del convertitore.')
+    try:
+        from support import donation_url
+        w.donate_btn.setVisible(bool(donation_url()))
+    except ValueError:w.donate_btn.setVisible(False)
+    nav.addWidget(w.donate_btn)
     w.theme_btn=QPushButton('Tema chiaro');w.theme_btn.setObjectName('theme');w.theme_btn.clicked.connect(w.toggle_theme);nav.addWidget(w.theme_btn)
     nav.addSpacing(12)
     footer=label('I tuoi file restano\nsul tuo computer.','caption');footer.setWordWrap(True);nav.addWidget(footer)
@@ -120,13 +129,13 @@ def build_interface(w):
     queue_top.addWidget(w.status_filter)
     w.queue_badge=label('0 file','pill');queue_top.addWidget(w.queue_badge);q.addLayout(queue_top)
     actions=QHBoxLayout()
-    w.search=QLineEdit();w.search.setPlaceholderText('Cerca nella coda…');w.search.setClearButtonEnabled(True);w.search.textChanged.connect(w.apply_filter)
+    w.search=QLineEdit();w.search.setPlaceholderText(tr('Cerca nella coda…'));w.search.setClearButtonEnabled(True);w.search.textChanged.connect(w.apply_filter)
     w.search.setMinimumWidth(140);actions.addWidget(w.search,1)
-    w.remove_btn=QPushButton('Rimuovi');w.remove_btn.setObjectName('quiet');w.remove_btn.setProperty('icon_name','trash');w.remove_btn.setToolTip('Rimuovi i file selezionati dalla coda')
+    w.remove_btn=QPushButton('Rimuovi');w.remove_btn.setObjectName('quiet');w.remove_btn.setProperty('icon_name','trash');w.remove_btn.setToolTip(tr('Rimuovi i file selezionati dalla coda'))
     w.remove_btn.clicked.connect(w.remove_files);actions.addWidget(w.remove_btn)
     w.clear_btn=QPushButton('Svuota');w.clear_btn.setObjectName('quiet');w.clear_btn.setProperty('icon_name','close');w.clear_btn.clicked.connect(w.clear_files);actions.addWidget(w.clear_btn)
     w.retry_btn=QPushButton('Riprova');w.retry_btn.setObjectName('quiet')
-    w.retry_btn.setToolTip('Riprova errori e file annullati dell’ultima coda con le stesse impostazioni')
+    w.retry_btn.setToolTip(tr('Riprova errori e file annullati dell’ultima coda con le stesse impostazioni'))
     w.retry_btn.setEnabled(False);w.retry_btn.clicked.connect(w.retry_failed);actions.addWidget(w.retry_btn)
     q.addLayout(actions)
     w.queue_stack=QStackedWidget();w.table=QTableWidget(0,4)
@@ -163,7 +172,7 @@ def build_interface(w):
     w.format_combo=QComboBox();w.format_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon);w.format_combo.setMinimumContentsLength(10)
     field('FORMATO DI DESTINAZIONE',w.format_combo,options_layout)
     w.media_options=QWidget();media=QVBoxLayout(w.media_options);media.setContentsMargins(0,0,0,0);media.setSpacing(8)
-    w.resize_check=QCheckBox('Ridimensiona');w.resize_check.setToolTip('Mantiene le proporzioni dell’immagine o del video.');media.addWidget(w.resize_check)
+    w.resize_check=QCheckBox('Ridimensiona');w.resize_check.setToolTip(tr('Mantiene le proporzioni dell’immagine o del video.'));media.addWidget(w.resize_check)
     w.width_spin=spin(1,10000,1920);w.height_spin=spin(1,10000,1080)
     sizes=QHBoxLayout();sizes.addWidget(w.width_spin);sizes.addWidget(label('×'));sizes.addWidget(w.height_spin);media.addLayout(sizes)
     w.width_spin.setAccessibleName('Larghezza in pixel');w.height_spin.setAccessibleName('Altezza in pixel')

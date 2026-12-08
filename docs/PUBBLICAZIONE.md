@@ -1,5 +1,29 @@
 # Pubblicazione e aggiornamenti
 
+## Rilascio 2.2.0: lista di controllo
+
+1. Su GitHub apri **Actions → Crea setup Windows (bozza) → Run workflow** sul ramo con la 2.2.0.
+   L’artifact contiene setup, ZIP portable, sorgenti, `SHA256SUMS.txt`, `update.json` e la cartella `winget`.
+2. Prova il setup su Windows 10 e 11: installazione Base e Completa, voce del tasto destro
+   (su Windows 11 in «Mostra altre opzioni») con uno e più file, «Invia a», lingua inglese
+   (*Impostazioni avanzate → Lingua dell’interfaccia*), *Riduci peso PDF*, aggiornamento dalla 2.1.2
+   e disinstallazione (la voce del tasto destro deve sparire). Prova anche lo ZIP portable.
+3. Crea la release con tag `v2.2.0` come **release definitiva** (non pre-release), così il link
+   «ultima versione» funziona: avvia il workflow dal ramo `main` con l’opzione **pubblica** attiva.
+   Il workflow ricompila, ripete i test, crea la release con le note `docs/NOTE_RELEASE_<versione>.md`
+   e scrive nel log il contenuto di `update.json`.
+4. Solo dopo che l’EXE è scaricabile, copia `update.json` dell’artifact in `release/update.json` su `main`:
+   le app 2.1.2 riceveranno la proposta di aggiornamento.
+5. **WinGet**: copia la cartella `winget/g/Giordano13/ConvertitoreUniversale/2.2.0` dell’artifact
+   in `manifests/g/Giordano13/ConvertitoreUniversale/2.2.0` di un fork di
+   https://github.com/microsoft/winget-pkgs e apri una pull request. Dopo l’approvazione si installa con
+   `winget install Giordano13.ConvertitoreUniversale`. Puoi rigenerare i file con
+   `python tools/make_winget.py --installer output/ConvertitoreUniversale-Setup-2.2.0.exe`.
+6. **Pagina web**: in *Settings → Pages* scegli «Deploy from a branch», ramo `main`, cartella `/docs`.
+   La pagina `docs/index.html` sarà su https://giordano13.github.io/convertitore-universale/.
+7. **Firma del setup (consigliata)**: i progetti open source possono chiedere una firma gratuita a
+   SignPath Foundation (https://signpath.org). Con la firma l’avviso SmartScreen diminuisce nel tempo.
+
 ## Percorso consigliato: GitHub Releases
 
 1. Crea un repository per il progetto. Carica il contenuto di questa cartella
