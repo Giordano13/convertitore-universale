@@ -25,7 +25,7 @@ class ReliabilityTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()  # Windows: nome lungo, non RUNNER~1
 
     def test_original_and_existing_output_are_never_overwritten(self):
         source = self.root / 'original.txt'

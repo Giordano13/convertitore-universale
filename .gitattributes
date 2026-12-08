@@ -1,0 +1,2 @@
+# I modelli OCR e la loro licenza hanno impronte SHA-256 fisse: git non deve cambiarne i ritorni a capo.
+installer/payload/tessdata/** -text
