@@ -177,7 +177,7 @@ EN = {
     'Verifica SHA-256': 'SHA-256 check',
     'Seleziona un solo file per calcolarne l’impronta SHA-256.': 'Select a single file to compute its SHA-256 fingerprint.',
     'Sostieni il progetto': 'Support the project',
-    '❤ Sostieni il progetto': '❤ Support the project',
+    '♥ Sostieni': '♥ Support',
     'Una donazione volontaria aiuta lo sviluppo del convertitore.': 'A voluntary donation helps the converter grow.',
     'Grazie per il tuo sostegno! La pagina donazioni non è ancora disponibile. Puoi già aiutare condividendo il progetto e segnalando problemi su GitHub.':
         'Thanks for your support! The donation page is not available yet. You can already help by sharing the project and reporting issues on GitHub.',

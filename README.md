@@ -6,6 +6,7 @@
 Gratis, open source, senza pubblicità e senza caricare i tuoi file su internet.
 
 [**⬇ Scarica per Windows**](https://github.com/Giordano13/convertitore-universale/releases) &nbsp;·&nbsp;
+[❤ Sostieni](https://paypal.me/Giordano1399) &nbsp;·&nbsp;
 [Cosa converte](#cosa-converte) &nbsp;·&nbsp;
 [Domande frequenti](#domande-frequenti) &nbsp;·&nbsp;
 [English](#english)
@@ -73,6 +74,11 @@ In **Mostra altre opzioni** (oppure Maiusc + clic destro). La trovi anche in *In
 **Ho trovato un problema o vorrei un nuovo formato.**
 Apri una [segnalazione](https://github.com/Giordano13/convertitore-universale/issues): ogni suggerimento è benvenuto.
 
+## Sostieni il progetto
+
+Il Convertitore Universale è gratis e lo resterà. Se ti fa risparmiare tempo, puoi offrire un caffè allo sviluppatore:
+**[❤ Dona con PayPal](https://paypal.me/Giordano1399)**. Anche una ⭐ su GitHub o condividerlo con un amico aiuta tantissimo.
+
 ## Novità della 2.2
 
 Tasto destro di Esplora risorse, *Riduci peso PDF*, preset *Email e WhatsApp*, interfaccia in inglese e versione portable. Dettagli nelle [note di rilascio](docs/NOTE_RELEASE_2.2.0.md).
@@ -89,6 +95,8 @@ Tasto destro di Esplora risorse, *Riduci peso PDF*, preset *Email e WhatsApp*, i
 - Interface in English or Italian, light and dark themes. Portable edition available.
 
 [**⬇ Download for Windows**](https://github.com/Giordano13/convertitore-universale/releases): run the setup, or extract the portable ZIP. If SmartScreen warns about an unrecognized app, click **More info → Run anyway**: the installer is not code-signed yet, and SHA-256 checksums are published with every release.
+
+Like it? You can [support the project with PayPal ❤](https://paypal.me/Giordano1399) or leave a ⭐.
 
 ---
 
@@ -110,4 +118,4 @@ Procedura completa di rilascio: [docs/PUBBLICAZIONE.md](docs/PUBBLICAZIONE.md).
 ## Licenza e sostegno
 
 Codice distribuito con licenza **GNU AGPLv3**: [LICENSE](LICENSE). Le dipendenze conservano le rispettive licenze.
-Le donazioni sono volontarie; il pulsante di sostegno è nelle impostazioni avanzate e non raccoglie dati di pagamento.
+Le donazioni sono volontarie e passano da [PayPal](https://paypal.me/Giordano1399): il programma apre solo il link nel browser e non raccoglie dati di pagamento.
