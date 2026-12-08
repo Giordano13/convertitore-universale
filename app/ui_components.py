@@ -83,6 +83,13 @@ def build_interface(w):
     w.tools_btn=QPushButton('Componenti');w.tools_btn.setObjectName('quiet');w.tools_btn.setProperty('icon_name','settings')
     w.tools_btn.clicked.connect(w.check_dependencies);nav.addWidget(w.tools_btn)
     w.update_btn=QPushButton('Aggiornamenti');w.update_btn.setObjectName('quiet');w.update_btn.clicked.connect(w.open_updates);nav.addWidget(w.update_btn)
+    w.donate_btn=QPushButton('❤ Sostieni il progetto');w.donate_btn.setObjectName('quiet');w.donate_btn.clicked.connect(w.open_support)
+    w.donate_btn.setToolTip('Una donazione volontaria aiuta lo sviluppo del convertitore.')
+    try:
+        from support import donation_url
+        w.donate_btn.setVisible(bool(donation_url()))
+    except ValueError:w.donate_btn.setVisible(False)
+    nav.addWidget(w.donate_btn)
     w.theme_btn=QPushButton('Tema chiaro');w.theme_btn.setObjectName('theme');w.theme_btn.clicked.connect(w.toggle_theme);nav.addWidget(w.theme_btn)
     nav.addSpacing(12)
     footer=label('I tuoi file restano\nsul tuo computer.','caption');footer.setWordWrap(True);nav.addWidget(footer)
