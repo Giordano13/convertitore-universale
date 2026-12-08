@@ -9,7 +9,9 @@
    (*Impostazioni avanzate → Lingua dell’interfaccia*), *Riduci peso PDF*, aggiornamento dalla 2.1.2
    e disinstallazione (la voce del tasto destro deve sparire). Prova anche lo ZIP portable.
 3. Crea la release con tag `v2.2.0` come **release definitiva** (non pre-release), così il link
-   «ultima versione» funziona. Usa il testo di `docs/NOTE_RELEASE_2.2.0.md` e allega i file dell’artifact.
+   «ultima versione» funziona: avvia il workflow dal ramo `main` con l’opzione **pubblica** attiva.
+   Il workflow ricompila, ripete i test, crea la release con le note `docs/NOTE_RELEASE_<versione>.md`
+   e scrive nel log il contenuto di `update.json`.
 4. Solo dopo che l’EXE è scaricabile, copia `update.json` dell’artifact in `release/update.json` su `main`:
    le app 2.1.2 riceveranno la proposta di aggiornamento.
 5. **WinGet**: copia la cartella `winget/g/Giordano13/ConvertitoreUniversale/2.2.0` dell’artifact

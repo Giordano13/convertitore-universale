@@ -1,12 +1,19 @@
 name: Crea setup Windows (bozza)
 on:
   workflow_dispatch:
+    inputs:
+      pubblica:
+        description: 'Pubblica la release su GitHub dopo build e test (solo dal ramo main)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -76,3 +83,18 @@ jobs:
           name: Convertitore-Windows-da-verificare
           path: output/*
           retention-days: 14
+      - name: Pubblica la release
+        if: ${{ inputs.pubblica && github.ref == 'refs/heads/main' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = python -c "import sys;sys.path.insert(0,'app');from version import VERSION;print(VERSION)"
+          $notes = "docs/NOTE_RELEASE_$version.md"
+          if (-not (Test-Path $notes)) { throw "Mancano le note di rilascio $notes" }
+          gh release create "v$version" --target "$env:GITHUB_SHA" --title "Convertitore Universale $version" --notes-file $notes `
+            "output/ConvertitoreUniversale-Setup-$version.exe" "output/ConvertitoreUniversale-Portable-$version.zip" `
+            "output/ConvertitoreUniversale-Sorgenti-$version.zip" output/SHA256SUMS.txt output/update.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Output "--- update.json da copiare in release/update.json ---"
+          Get-Content output/update.json

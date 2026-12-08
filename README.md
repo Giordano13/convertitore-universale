@@ -5,7 +5,7 @@
 **Converti immagini, PDF, documenti, audio e video sul tuo computer.**
 Gratis, open source, senza pubblicità e senza caricare i tuoi file su internet.
 
-[**⬇ Scarica per Windows**](https://github.com/Giordano13/convertitore-universale/releases) &nbsp;·&nbsp;
+[**⬇ Scarica per Windows**](https://github.com/Giordano13/convertitore-universale/releases/latest) &nbsp;·&nbsp;
 [❤ Sostieni](https://paypal.me/Giordano1399) &nbsp;·&nbsp;
 [Cosa converte](#cosa-converte) &nbsp;·&nbsp;
 [Domande frequenti](#domande-frequenti) &nbsp;·&nbsp;
@@ -49,7 +49,7 @@ L’elenco completo è nel [manuale delle conversioni](docs/MANUALE_CONVERSIONI.
 
 ## Installazione
 
-1. Vai alle [**release**](https://github.com/Giordano13/convertitore-universale/releases) e scarica `ConvertitoreUniversale-Setup-….exe`.
+1. Vai alle [**release**](https://github.com/Giordano13/convertitore-universale/releases/latest) e scarica `ConvertitoreUniversale-Setup-….exe`.
 2. Aprilo e scegli **Completa** (tutte le conversioni) oppure **Base** (immagini, PDF, testo e archivi).
 3. Fatto: trovi il programma nel menu Start e nel tasto destro dei file.
 
@@ -94,7 +94,7 @@ Tasto destro di Esplora risorse, *Riduci peso PDF*, preset *Email e WhatsApp*, i
 - Shrink PDFs and photos for email and WhatsApp; OCR for scans (Italian and English).
 - Interface in English or Italian, light and dark themes. Portable edition available.
 
-[**⬇ Download for Windows**](https://github.com/Giordano13/convertitore-universale/releases): run the setup, or extract the portable ZIP. If SmartScreen warns about an unrecognized app, click **More info → Run anyway**: the installer is not code-signed yet, and SHA-256 checksums are published with every release.
+[**⬇ Download for Windows**](https://github.com/Giordano13/convertitore-universale/releases/latest): run the setup, or extract the portable ZIP. If SmartScreen warns about an unrecognized app, click **More info → Run anyway**: the installer is not code-signed yet, and SHA-256 checksums are published with every release.
 
 Like it? You can [support the project with PayPal ❤](https://paypal.me/Giordano1399) or leave a ⭐.
 
