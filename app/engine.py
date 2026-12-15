@@ -14,7 +14,7 @@ from converters.vector_converter import convert_svg
 from converters.subtitle_converter import convert_subtitle
 
 FORMATS = {
-    'image': ('jpg', 'png', 'webp', 'bmp', 'tiff', 'gif', 'ico', 'tga', 'ppm', 'pdf', 'txt', 'docx'),
+    'image': ('jpg', 'png', 'webp', 'avif', 'heic', 'bmp', 'tiff', 'gif', 'ico', 'tga', 'ppm', 'pdf', 'txt', 'docx'),
     'audio': ('mp3', 'wav', 'ogg', 'flac', 'aac', 'm4a', 'opus', 'aiff'),
     'video': ('mp4', 'mkv', 'mov', 'avi', 'webm', 'gif', 'mp3', 'wav'),
     'text': ('txt', 'docx', 'pdf', 'html', 'epub'),
@@ -33,7 +33,7 @@ FORMATS = {
     'subtitle': ('srt', 'vtt'),
 }
 EXTENSIONS = {
-    'image': ('jpg','jpeg','png','webp','bmp','gif','tif','tiff','ico','heic','heif','tga','ppm','pgm','pbm','pcx'),
+    'image': ('jpg','jpeg','png','webp','avif','bmp','gif','tif','tiff','ico','heic','heif','tga','ppm','pgm','pbm','pcx'),
     'audio': ('mp3','wav','ogg','flac','aac','m4a','aiff','aif','opus','wma'),
     'video': ('mp4','avi','mov','webm','mkv','m4v','mpeg','mpg','wmv','ts'),
     'table': ('csv', 'tsv', 'json', 'jsonl', 'ndjson'),

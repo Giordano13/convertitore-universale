@@ -10,3 +10,4 @@ Markdown>=3.6,<4
 defusedxml>=0.7,<1
 py7zr>=1,<2
 rawpy>=0.24,<1
+cryptography>=44,<52

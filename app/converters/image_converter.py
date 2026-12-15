@@ -1,7 +1,35 @@
 """Image conversion, EXIF orientation, alpha handling and animation preservation."""
 from PIL import Image, ImageOps, ImageDraw, ImageFont
 from pathlib import Path
+from io import BytesIO
 from conversion_progress import report
+
+LOSSY = ('JPEG', 'WEBP', 'AVIF', 'HEIF')
+
+
+def register_heif():
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+
+
+def fit_to_size(image, fmt, limit_bytes, quality, save_kwargs):
+    """Highest quality (then, if needed, smaller size) that stays under limit_bytes."""
+    def encode(img, q):
+        memory = BytesIO(); img.save(memory, format=fmt, quality=q, **save_kwargs); return memory.getvalue()
+    current = image
+    while True:
+        low, high, best = 10, max(10, min(100, quality)), None
+        while low <= high:
+            q = (low + high) // 2
+            data = encode(current, q)
+            if len(data) <= limit_bytes:best, low = data, q + 1
+            else:high = q - 1
+        if best is not None:
+            return best
+        if max(current.size) <= 160:
+            raise ValueError('Impossibile scendere sotto il peso richiesto: aumenta il limite in KB.')
+        report(None, 'Riduzione delle dimensioni per rispettare il peso')
+        current = current.resize((max(1, round(current.width * .8)), max(1, round(current.height * .8))), Image.Resampling.LANCZOS)
 
 
 def get_image_info(path):
@@ -11,10 +39,9 @@ def get_image_info(path):
 
 def convert_image(input_path, output_path, out_format, width=None, height=None, quality=90, keep_ratio=True, options=None):
     options = options or {}
-    if str(input_path).lower().endswith(('.heic', '.heif')):
-        from pillow_heif import register_heif_opener
-        register_heif_opener()
-    fmt = {'JPG': 'JPEG', 'TIF': 'TIFF'}.get(out_format.upper(), out_format.upper())
+    fmt = {'JPG': 'JPEG', 'TIF': 'TIFF', 'HEIC': 'HEIF'}.get(out_format.upper(), out_format.upper())
+    if str(input_path).lower().endswith(('.heic', '.heif')) or fmt == 'HEIF':
+        register_heif()
     with Image.open(input_path) as original:
         multi = getattr(original, 'n_frames', 1) > 1 and fmt in ('GIF', 'WEBP', 'TIFF')
         frames, durations = [], []
@@ -27,6 +54,8 @@ def convert_image(input_path, output_path, out_format, width=None, height=None, 
                 rgba = image.convert('RGBA')
                 image = Image.new('RGB', rgba.size, 'white')
                 image.paste(rgba, mask=rgba.getchannel('A'))
+            if fmt in ('AVIF', 'HEIF') and image.mode not in ('RGB', 'RGBA'):
+                image = image.convert('RGBA')
             crop=options.get('crop')
             if crop and crop[2] and crop[3]:
                 x,y,w,h=map(int,crop)
@@ -61,17 +90,22 @@ def convert_image(input_path, output_path, out_format, width=None, height=None, 
                 image.info.clear();image.getexif().clear()
             frames.append(image)
             report((index+1)/(original.n_frames if multi else 1),'Elaborazione immagini')
-        kwargs = {'quality': max(1, min(100, quality))} if fmt in ('JPEG', 'WEBP') else {}
+        kwargs = {'quality': max(1, min(100, quality))} if fmt in LOSSY else {}
         if options.get('metadata')=='keep':
             exif=normalized_exif
             for tag,value in [(256,frames[0].width),(257,frames[0].height),(40962,frames[0].width),(40963,frames[0].height)]:
                 if tag in exif:exif[tag]=value
-            if exif and fmt in ('JPEG','PNG','WEBP','TIFF'):kwargs['exif']=exif.tobytes()
-            if original.info.get('icc_profile') and fmt in ('JPEG','PNG','WEBP','TIFF'):kwargs['icc_profile']=original.info['icc_profile']
+            if exif and fmt in ('JPEG','PNG','WEBP','TIFF','AVIF','HEIF'):kwargs['exif']=exif.tobytes()
+            if original.info.get('icc_profile') and fmt in ('JPEG','PNG','WEBP','TIFF','AVIF','HEIF'):kwargs['icc_profile']=original.info['icc_profile']
         if multi:
             kwargs.update(save_all=True, append_images=frames[1:])
             if fmt in ('GIF', 'WEBP'):
                 kwargs.update(duration=durations, loop=original.info.get('loop', 0))
         report(None,'Salvataggio immagine')
-        frames[0].save(output_path, format=fmt, **kwargs)
+        limit = int(float(options.get('target_kb') or 0) * 1024)
+        if limit and fmt in LOSSY and not multi:
+            extra = {k: v for k, v in kwargs.items() if k != 'quality'}
+            Path(output_path).write_bytes(fit_to_size(frames[0], fmt, limit, kwargs['quality'], extra))
+        else:
+            frames[0].save(output_path, format=fmt, **kwargs)
     return output_path

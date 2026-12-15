@@ -28,9 +28,9 @@ Gratis, open source, senza pubblicità e senza caricare i tuoi file su internet.
 
 | Tipo | Da | A |
 |---|---|---|
-| 🖼️ Immagini | JPG, PNG, WEBP, HEIC (iPhone), GIF, BMP, TIFF, ICO, TGA, PCX, SVG, foto RAW (NEF, CR2, CR3, ARW, DNG…) | JPG, PNG, WEBP, BMP, TIFF, GIF, ICO, PDF, testo con OCR |
+| 🖼️ Immagini | JPG, PNG, WEBP, AVIF, HEIC (iPhone), GIF, BMP, TIFF, ICO, TGA, PCX, SVG, foto RAW (NEF, CR2, CR3, ARW, DNG…) | JPG, PNG, WEBP, AVIF, HEIC, BMP, TIFF, GIF, ICO, PDF, testo con OCR |
 | 📄 PDF | PDF | Word, testo, HTML, EPUB, immagini (una per pagina) |
-| 🛠️ Strumenti PDF | — | **Riduci peso**, unisci, dividi, ruota, PDF ricercabile con OCR, immagini → un PDF |
+| 🛠️ Strumenti PDF | — | **Riduci peso**, **proteggi o sblocca con password**, **estrai le immagini**, unisci, dividi, ruota, PDF ricercabile con OCR, immagini → un PDF |
 | 📝 Documenti | Word, ODT, RTF, DOC, testo, Markdown, HTML, EPUB | PDF, Word, ODT, RTF, EPUB, HTML, testo |
 | 📊 Tabelle | Excel, ODS, XLS, CSV, TSV, JSON, JSONL | Excel, ODS, CSV, TSV, JSON, JSONL, PDF |
 | 📽️ Presentazioni | PowerPoint, ODP | PDF, PPTX, ODP |
@@ -39,7 +39,7 @@ Gratis, open source, senza pubblicità e senza caricare i tuoi file su internet.
 | 🗜️ Archivi | ZIP, 7Z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ | ZIP, 7Z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ |
 | 💬 Sottotitoli | SRT, VTT | SRT, VTT |
 
-Puoi anche ridimensionare, ritagliare, aggiungere una filigrana, tagliare audio e video, rimuovere i dati EXIF, verificare l’impronta SHA-256 e sorvegliare una cartella per convertire in automatico i nuovi file.
+Puoi anche **ridurre una foto sotto un peso preciso** (per esempio 200 KB per i moduli online), **normalizzare il volume** di audio e video, salvare i risultati accanto agli originali, ridimensionare, ritagliare, aggiungere una filigrana, tagliare audio e video, rimuovere i dati EXIF, verificare l’impronta SHA-256 e sorvegliare una cartella per convertire in automatico i nuovi file.
 L’elenco completo è nel [manuale delle conversioni](docs/MANUALE_CONVERSIONI.md).
 
 <p align="center">
@@ -79,6 +79,10 @@ Apri una [segnalazione](https://github.com/Giordano13/convertitore-universale/is
 Il Convertitore Universale è gratis e lo resterà. Se ti fa risparmiare tempo, puoi offrire un caffè allo sviluppatore:
 **[❤ Dona con PayPal](https://paypal.me/Giordano1399)**. Anche una ⭐ su GitHub o condividerlo con un amico aiuta tantissimo.
 
+## Novità della 2.3
+
+**Peso massimo foto** in KB per i siti che accettano solo file piccoli, uscita **AVIF e HEIC**, **password sui PDF** (proteggi e sblocca), **estrazione delle immagini** dai PDF, **normalizzazione del volume**, opzione **Salva accanto all’originale** e **notifica** a fine coda. Dettagli nelle [note di rilascio](docs/NOTE_RELEASE_2.3.0.md).
+
 ## Novità della 2.2
 
 Tasto destro di Esplora risorse, *Riduci peso PDF*, preset *Email e WhatsApp*, interfaccia in inglese e versione portable. Dettagli nelle [note di rilascio](docs/NOTE_RELEASE_2.2.0.md).
@@ -91,7 +95,8 @@ Tasto destro di Esplora risorse, *Riduci peso PDF*, preset *Email e WhatsApp*, i
 
 - Right-click any file or folder in Explorer → *Convert with Universal Converter*.
 - Batch conversion with a queue, presets, resize, crop, watermark and trim.
-- Shrink PDFs and photos for email and WhatsApp; OCR for scans (Italian and English).
+- Shrink PDFs and photos for email and WhatsApp, or keep a photo under an exact size in KB; OCR for scans (Italian and English).
+- Password-protect or unlock PDFs, extract their images, normalize audio volume; AVIF and HEIC output.
 - Interface in English or Italian, light and dark themes. Portable edition available.
 
 [**⬇ Download for Windows**](https://github.com/Giordano13/convertitore-universale/releases/latest): run the setup, or extract the portable ZIP. If SmartScreen warns about an unrecognized app, click **More info → Run anyway**: the installer is not code-signed yet, and SHA-256 checksums are published with every release.

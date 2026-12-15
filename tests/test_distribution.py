@@ -16,7 +16,7 @@ class DistributionTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name)
         self.binary=b'MZ'+b'test setup payload'*40;self.url='https://updates.example.org/Setup.exe'
-        self.data=dict(product_id=PRODUCT_ID,version='2.3.0',platform='windows-x64',download_url=self.url,sha256=hashlib.sha256(self.binary).hexdigest(),size=len(self.binary),notes='New release')
+        self.data=dict(product_id=PRODUCT_ID,version='2.4.0',platform='windows-x64',download_url=self.url,sha256=hashlib.sha256(self.binary).hexdigest(),size=len(self.binary),notes='New release')
     def test_release_version_and_product(self):
         self.assertTrue(validate_release(self.data,{'updates.example.org'})['newer'])
         self.assertFalse(validate_release(dict(self.data,version=VERSION),{'updates.example.org'})['newer'])
@@ -31,7 +31,7 @@ class DistributionTests(unittest.TestCase):
     def test_check_manifest_and_limits(self):
         config=dict(manifest_url='https://updates.example.org/update.json',allowed_download_hosts=[])
         with patch('updater.open_trusted',return_value=Response(json.dumps(self.data).encode(),config['manifest_url'])):
-            self.assertEqual(check_release(config)['version'],'2.3.0')
+            self.assertEqual(check_release(config)['version'],'2.4.0')
         for content in [b'NOT JSON',b'x'*(MAX_MANIFEST+1)]:
             with patch('updater.open_trusted',return_value=Response(content,config['manifest_url'])),self.assertRaises(UpdateError):check_release(config)
         with self.assertRaises(UpdateError):check_release(dict(manifest_url='',allowed_download_hosts=[]))

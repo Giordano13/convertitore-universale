@@ -366,12 +366,15 @@ class MainWindow(QMainWindow):
         categories = {kind(self.files[r]) for r in self.rows() if r < len(self.files)}
         fmt = self.format_combo.currentData()
         self.media_options.setVisible(bool(categories) and categories <= {'image', 'video', 'vector', 'raw'} and fmt not in ('txt', 'docx', 'mp3', 'wav'))
+        show_kb = bool(categories) and categories <= {'image', 'vector', 'raw'} and fmt in ('jpg', 'webp', 'avif', 'heic')
+        self.target_kb_label.setVisible(show_kb); self.target_kb.setVisible(show_kb)
         show_audio = 'audio' in categories or ('video' in categories and fmt in ('mp3', 'wav'))
         show_fps = 'video' in categories and fmt not in ('mp3', 'wav')
         self.audio_options.setVisible(show_audio or show_fps)
         for widget in (self.bitrate_label, self.bitrate_combo, self.speed_label, self.speed_spin):
             widget.setVisible(show_audio)
         self.fps_label.setVisible(show_fps); self.fps_spin.setVisible(show_fps)
+        self.normalize_check.setVisible(show_audio or (show_fps and fmt != 'gif'))
         self.table_options.setVisible(bool(categories & {'table', 'spreadsheet'}) and fmt in ('csv', 'tsv', 'json', 'jsonl', 'xlsx'))
         self.ocr_options.setVisible(bool(categories & {'image', 'pdf'}) and fmt in ('txt', 'docx', 'html', 'epub'))
         self.ocr_check.setVisible('pdf' in categories)
@@ -401,7 +404,7 @@ class MainWindow(QMainWindow):
         options=dict(quality=self.quality_spin.value(),bitrate=self.bitrate_combo.currentText(),speed=self.speed_spin.value()/100,
             fps=self.fps_spin.value() or None,sheet=self.sheet_spin.value(),ocr=self.ocr_check.isChecked(),
             ocr_language=self.language_combo.currentData(),dpi=self.dpi_spin.value(),metadata=self.metadata_combo.currentData(),
-            target_mb=self.target_mb.value(),denoise=self.denoise_check.isChecked(),start=self.trim_start.value(),end=self.trim_end.value(),
+            target_mb=self.target_mb.value(),target_kb=self.target_kb.value(),denoise=self.denoise_check.isChecked(),normalize=self.normalize_check.isChecked(),start=self.trim_start.value(),end=self.trim_end.value(),
             watermark_text=self.watermark_text.text(),watermark_logo=self.watermark_logo.text(),watermark_opacity=self.watermark_opacity.value())
         if self.resize_check.isChecked():options.update(width=self.width_spin.value(),height=self.height_spin.value())
         if self.crop_check.isChecked():options['crop']=[s.value() for s in self.crop_spins]
@@ -427,18 +430,19 @@ class MainWindow(QMainWindow):
     def start_conversion(self):
         if self.worker is not None or not self.rows():return
         if not self.mixed_check.isChecked() and not self.format_combo.currentData():return
-        folder=self.choose_output()
-        if not folder:return
+        beside=self.beside_check.isChecked()
+        folder='' if beside else self.choose_output()
+        if not beside and not folder:return
         jobs=[];options=self.collect_options()
         try:
             for n,row in enumerate(self.rows(),1):
-                path=self.files[row];output=Path(folder)
-                if self.preserve_check.isChecked() and path in self.import_roots:
+                path=self.files[row];output=Path(path).parent if beside else Path(folder)
+                if not beside and self.preserve_check.isChecked() and path in self.import_roots:
                     output=output/Path(path).parent.relative_to(self.import_roots[path])
                 fmt=self.table.cellWidget(row,4).currentData() if self.mixed_check.isChecked() else self.format_combo.currentData()
                 jobs.append(dict(row=row,sources=[path],format=fmt,options=options,folder=str(output),stem=self.output_stem(path,n)))
         except ValueError as error:QMessageBox.warning(self,'Nome risultato',str(error));return
-        self.launch_jobs(jobs,folder)
+        self.launch_jobs(jobs,folder or jobs[0]['folder'])
 
     def launch_jobs(self,jobs,folder):
         if self.worker is not None or not jobs:return
@@ -483,8 +487,8 @@ class MainWindow(QMainWindow):
         self.fps_spin.setValue(values.get('fps') or 0);self.resize_check.setChecked(bool(values.get('width')))
         self.width_spin.setValue(values.get('width') or 1920);self.height_spin.setValue(values.get('height') or 1080)
         if name.startswith('Sequenza: '):
-            for control,key in [(self.target_mb,'target_mb'),(self.trim_start,'start'),(self.trim_end,'end')]:control.setValue(values.get(key,0))
-            self.speed_spin.setValue(round(values.get('speed',1)*100));self.denoise_check.setChecked(values.get('denoise',False))
+            for control,key in [(self.target_mb,'target_mb'),(self.target_kb,'target_kb'),(self.trim_start,'start'),(self.trim_end,'end')]:control.setValue(values.get(key,0))
+            self.speed_spin.setValue(round(values.get('speed',1)*100));self.denoise_check.setChecked(values.get('denoise',False));self.normalize_check.setChecked(values.get('normalize',False))
             self.metadata_combo.setCurrentIndex(max(0,self.metadata_combo.findData(values.get('metadata','remove'))))
             self.watermark_text.setText(tr(values.get('watermark_text','')));self.watermark_logo.setText(tr(values.get('watermark_logo','')))
             self.watermark_opacity.setValue(values.get('watermark_opacity',70));self.crop_check.setChecked(bool(values.get('crop')))
@@ -637,6 +641,7 @@ class MainWindow(QMainWindow):
             button.setEnabled(True)
         self.update_progress_caption(self.completed)
         prefix = 'Coda fermata' if cancelled else 'Completato'
+        self.notify_finished(cancelled)
         self.status.setText(tr(f'{prefix}: {self.successes} riusciti, {self.errors} errori, {self.total_jobs - self.completed + self.cancelled} annullati. Doppio clic sullo stato per dettagli.'))
         if self.pending_files:
             waiting, self.pending_files = self.pending_files, []
@@ -646,6 +651,23 @@ class MainWindow(QMainWindow):
         status = self.table.item(item.row(), 3)
         if status and status.toolTip():
             QMessageBox.information(self, 'Dettagli conversione', status.toolTip())
+
+    def notify_finished(self, cancelled):
+        """Long queues often run in the background: tell the user when they end."""
+        if cancelled or self.isActiveWindow() or not getattr(self, 'total_jobs', 0):
+            return
+        QApplication.alert(self)
+        from PyQt6.QtWidgets import QSystemTrayIcon
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        if not hasattr(self, 'tray'):
+            from PyQt6.QtGui import QIcon
+            self.tray = QSystemTrayIcon(QIcon(pixmap('convert', '#14b8a6', 64)), self)
+            self.tray.messageClicked.connect(self.open_results)
+        self.tray.show()
+        title = tr('Conversione completata') if not self.errors else tr('Conversione completata con errori')
+        self.tray.showMessage(title, tr(f'{self.successes} riusciti, {self.errors} errori. Clicca per aprire i risultati.'),
+                              QSystemTrayIcon.MessageIcon.Information if not self.errors else QSystemTrayIcon.MessageIcon.Warning, 8000)
 
     def receive_files(self, paths):
         """Files from the Explorer context menu, Send to, or a second launch."""
