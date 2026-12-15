@@ -10,7 +10,7 @@ from PyQt6.QtGui import QDesktopServices,QImageReader,QPixmap
 from process_worker import run_job
 from engine import kind
 
-TOOLS=[('Riduci peso PDF (email e WhatsApp)','shrink_pdf'),('Unisci PDF','merge_pdf'),('Dividi PDF in pagine','split_pdf'),('Ruota pagine PDF','rotate_pdf'),
+TOOLS=[('Riduci peso PDF (email e WhatsApp)','shrink_pdf'),('Proteggi PDF con password','protect_pdf'),('Rimuovi password da un PDF','unlock_pdf'),('Estrai le immagini da un PDF','extract_images'),('Unisci PDF','merge_pdf'),('Dividi PDF in pagine','split_pdf'),('Ruota pagine PDF','rotate_pdf'),
        ('Comprimi PDF (senza perdita)','compress_pdf'),('Crea PDF ricercabile con OCR','searchable_pdf'),
        ('Immagini → PDF unico','images_pdf'),('Cambia contenitore senza ricomprimere','remux'),('Sostituisci audio del video','replace_audio')]
 
@@ -32,6 +32,8 @@ class ToolsDialog(QDialog):
         layout.addLayout(row)
         self.pages=QLineEdit();self.pages.setPlaceholderText(tr('Pagine: tutte, oppure 1-3,5'));layout.addWidget(self.pages)
         self.rotation=QComboBox();self.rotation.addItems(['90','180','270']);layout.addWidget(self.rotation)
+        self.password=QLineEdit();self.password.setEchoMode(QLineEdit.EchoMode.Password);self.password.setPlaceholderText(tr('Password del PDF'))
+        layout.addWidget(self.password)
         self.shrink_level=QComboBox()
         for text,code in [('Media: buon compromesso (consigliata)','medium'),('Leggera: qualità quasi identica','light'),('Forte: file più piccolo possibile','strong')]:self.shrink_level.addItem(text,code)
         layout.addWidget(self.shrink_level)
@@ -54,10 +56,13 @@ class ToolsDialog(QDialog):
             item=self.files.takeItem(row);self.files.insertItem(new,item);self.files.setCurrentRow(new)
     def changed(self):
         op=self.operation.currentData();self.output.clear()
-        formats=['mp4','mkv','mov','avi','webm'] if op=='remux' else ['mp4','mkv'] if op=='replace_audio' else ['pdf.zip'] if op=='split_pdf' else ['pdf']
+        formats=['mp4','mkv','mov','avi','webm'] if op=='remux' else ['mp4','mkv'] if op=='replace_audio' else ['pdf.zip'] if op=='split_pdf' else ['zip'] if op=='extract_images' else ['pdf']
         self.output.addItems(formats);self.pages.setVisible(op in ('split_pdf','rotate_pdf','compress_pdf'))
-        self.rotation.setVisible(op=='rotate_pdf');self.shrink_level.setVisible(op=='shrink_pdf');self.ocr_language.setVisible(op=='searchable_pdf');self.dpi.setVisible(op=='searchable_pdf')
-        self.description.setText(tr('Riduce le immagini interne e pulisce il file. Se il PDF è già ottimizzato ottieni una copia identica.' if op=='shrink_pdf' else
+        self.rotation.setVisible(op=='rotate_pdf');self.shrink_level.setVisible(op=='shrink_pdf');self.password.setVisible(op in ('protect_pdf','unlock_pdf'));self.ocr_language.setVisible(op=='searchable_pdf');self.dpi.setVisible(op=='searchable_pdf')
+        self.description.setText(tr('Crea una copia del PDF che si apre solo con la password (cifratura AES-256). Conservala: non si può recuperare.' if op=='protect_pdf' else
+                                 'Crea una copia senza password. Serve la password attuale: non è uno strumento per aggirare protezioni altrui.' if op=='unlock_pdf' else
+                                 'Salva in un file ZIP tutte le foto e le immagini contenute nel PDF, nella qualità originale.' if op=='extract_images' else
+                                 'Riduce le immagini interne e pulisce il file. Se il PDF è già ottimizzato ottieni una copia identica.' if op=='shrink_pdf' else
                                  'Primo file: video. Secondo file: nuovo audio. Il risultato termina con la traccia più breve.' if op=='replace_audio' else
                                  'Le tracce vengono copiate: il nuovo contenitore deve supportare i codec originali.' if op=='remux' else
                                  'L’ordine della lista è l’ordine delle pagine. Puoi trascinare i file o usare Su/Giù.'))
@@ -73,9 +78,11 @@ class ToolsDialog(QDialog):
             QMessageBox.warning(self,'File','Questo strumento richiede immagini.');return
         if op not in ('replace_audio','remux','images_pdf') and not all(c=='pdf' for c in categories):
             QMessageBox.warning(self,'File','Questo strumento richiede PDF.');return
-        if op in ('split_pdf','rotate_pdf','compress_pdf','searchable_pdf','shrink_pdf') and len(sources)!=1:
+        if op in ('split_pdf','rotate_pdf','compress_pdf','searchable_pdf','shrink_pdf','protect_pdf','unlock_pdf','extract_images') and len(sources)!=1:
             QMessageBox.warning(self,'File','Scegli un solo PDF.');return
-        self.job=dict(operation=op,sources=sources,format=self.output.currentText(),options=dict(pages=self.pages.text(),rotation=int(self.rotation.currentText()),ocr_language=self.ocr_language.currentData(),dpi=self.dpi.value(),shrink_level=self.shrink_level.currentData()))
+        if op in ('protect_pdf','unlock_pdf') and not self.password.text():
+            QMessageBox.warning(self,'Password','Inserisci la password del PDF.');return
+        self.job=dict(operation=op,sources=sources,format=self.output.currentText(),options=dict(pages=self.pages.text(),rotation=int(self.rotation.currentText()),ocr_language=self.ocr_language.currentData(),dpi=self.dpi.value(),shrink_level=self.shrink_level.currentData(),pdf_password=self.password.text()))
         self.accept()
 
 class HistoryDialog(QDialog):

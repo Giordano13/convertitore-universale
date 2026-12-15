@@ -6,6 +6,10 @@ from conversion_progress import run_process, report
 from runtime_paths import media_executable
 
 
+# EBU R128 loudness: speech and music end up at a similar, comfortable volume.
+LOUDNORM='loudnorm=I=-16:TP=-1.5:LRA=11'
+
+
 def probe(source):
     result = subprocess.run([media_executable('ffprobe'),'-v','error','-show_format','-show_streams','-of','json',str(source)],
                             capture_output=True,text=True,errors='replace',timeout=20,
@@ -39,7 +43,9 @@ def convert_media(source,target,fmt,options=None,audio_only=False):
         if fmt=='aiff':cmd+=['-c:a','pcm_s16be']
         if fmt in ('mp3','aac','ogg','m4a','opus'):cmd+=['-b:a',options.get('bitrate','192k')]
         speed=float(options.get('speed',1) or 1)
-        if speed!=1:cmd+=['-af',f'atempo={speed}'];duration/=speed
+        audio_filters=[LOUDNORM] if options.get('normalize') else []
+        if speed!=1:audio_filters.append(f'atempo={speed}');duration/=speed
+        if audio_filters:cmd+=['-af',','.join(audio_filters)]
     else:
         filters=[]
         if options.get('denoise'):filters.append('hqdn3d=3:2:3:2')
@@ -50,6 +56,7 @@ def convert_media(source,target,fmt,options=None,audio_only=False):
             cmd+=['-filter_complex',','.join(filters+['split[a][b];[a]palettegen[p];[b][p]paletteuse']),'-an','-loop','0']
         else:
             if filters:cmd+=['-vf',','.join(filters)]
+            if options.get('normalize'):cmd+=['-af',LOUDNORM,'-ar','48000']
             crf=str(round(35-max(1,min(100,int(options.get('quality',90))))*.2))
             if fmt=='webm':cmd+=['-c:v','libvpx-vp9','-crf',crf,'-b:v','0','-c:a','libopus']
             elif fmt=='avi':cmd+=['-c:v','mpeg4','-q:v','4','-c:a','libmp3lame']

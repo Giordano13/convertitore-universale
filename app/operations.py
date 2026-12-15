@@ -114,6 +114,39 @@ def execute(operation,sources,target,fmt,options=None):
                     raise RuntimeError('Tesseract non ha prodotto il PDF ricercabile. Verifica il componente OCR e i suoi dati PDF.')
                 writer.append(PdfReader(str(base)+'.pdf'));report((i+1)/len(doc),'OCR pagine PDF')
         writer.write(target);return
+    if operation in ('protect_pdf','unlock_pdf'):
+        password=options.get('pdf_password') or ''
+        if not password:raise ValueError('Inserisci la password del PDF.')
+        reader=PdfReader(sources[0])
+        if operation=='unlock_pdf':
+            if not reader.is_encrypted:raise ValueError('Questo PDF non è protetto da password.')
+            if not reader.decrypt(password):raise ValueError('Password errata.')
+        elif reader.is_encrypted:raise ValueError('Il PDF è già protetto. Rimuovi prima la password attuale.')
+        writer=PdfWriter(clone_from=reader);report(.6,'Elaborazione PDF')
+        if operation=='protect_pdf':
+            if len(password)<4:raise ValueError('Usa una password di almeno 4 caratteri.')
+            writer.encrypt(user_password=password,owner_password=None,algorithm='AES-256')
+        writer.write(target);report(1,'Elaborazione PDF');return
+    if operation=='extract_images':
+        import pymupdf
+        count=0
+        with pymupdf.open(sources[0]) as doc,ZipFile(target,'w',ZIP_DEFLATED) as archive:
+            if doc.needs_pass:raise ValueError('PDF protetto da password.')
+            seen=set()
+            for number,page in enumerate(doc,1):
+                for info in page.get_images(full=True):
+                    xref=info[0]
+                    if xref in seen:continue
+                    seen.add(xref)
+                    data=doc.extract_image(xref)
+                    if not data or not data.get('image'):continue
+                    count+=1
+                    archive.writestr(f'pagina_{number:04d}_immagine_{count:04d}.{data.get("ext","png")}',data['image'])
+                report(number/len(doc),'Estrazione immagini')
+        if not count:
+            Path(target).unlink(missing_ok=True)
+            raise ValueError('Il PDF non contiene immagini da estrarre.')
+        return
     if operation=='shrink_pdf':
         shrink_pdf(sources[0],target,options.get('shrink_level','medium'));return
     reader=PdfReader(sources[0])

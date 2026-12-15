@@ -40,6 +40,8 @@ class StateStore:
             except (KeyError,ValueError,TypeError):continue
         return rows[:1000]
     def add_history(self,job,success,result):
+        # Passwords never reach the history file on disk.
+        job=dict(job,options={k:v for k,v in (job.get('options') or {}).items() if 'password' not in k})
         rows=self.history();entry=dict(id=str(uuid.uuid4()),time=datetime.now(timezone.utc).isoformat(),job=job,success=success,result=result)
         if success and Path(result).is_file():entry['output_bytes']=Path(result).stat().st_size
         entry['input_bytes']=sum(Path(p).stat().st_size for p in job['sources'] if Path(p).is_file())

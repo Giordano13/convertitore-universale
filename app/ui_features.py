@@ -13,6 +13,9 @@ def add_features(w):
     layout.insertWidget(0,QLabel('PRESET / SEQUENZA'));layout.insertWidget(1,w.preset_combo)
     w.preset_combo.currentIndexChanged.connect(lambda _:w.apply_preset(w.preset_combo.currentData() or ''))
     w.mixed_check=QCheckBox('Formato diverso per ogni file');layout.insertWidget(2,w.mixed_check)
+    w.beside_check=QCheckBox('Salva accanto all’originale');w.beside_check.setToolTip('I risultati vanno nella stessa cartella di ogni file, senza chiedere dove salvarli.')
+    w.beside_check.setChecked(w.settings.value('save_beside',False,type=bool));w.beside_check.toggled.connect(lambda on:w.settings.setValue('save_beside',on))
+    layout.insertWidget(3,w.beside_check)
     w.mixed_check.toggled.connect(w.selection_changed)
     w.mixed_check.toggled.connect(lambda checked:w.table.setColumnHidden(4,not checked))
     w.table.setColumnCount(5);w.table.setHorizontalHeaderLabels(['FILE','TIPO','DIMENSIONE','STATO','FORMATO'])
@@ -58,7 +61,7 @@ def add_features(w):
         button=QPushButton(text);button.clicked.connect(callback);bar.addWidget(button);w.feature_buttons.append(button)
     w.drop_zone.parentWidget().layout().insertLayout(1,bar)
     w.watch_btn=QPushButton('Sorveglia cartella');w.watch_btn.clicked.connect(w.toggle_watch)
-    layout.insertWidget(3,w.watch_btn)
+    layout.insertWidget(4,w.watch_btn)
     from i18n import LANGUAGES,settings as i18n_settings,set_language
     w.language_choice=QComboBox()
     for code,name in LANGUAGES:w.language_choice.addItem(tr(name) if code=='auto' else name,code)

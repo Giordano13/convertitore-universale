@@ -66,7 +66,7 @@ def build():
     run([sys.executable,'-m','pip','install','-r','requirements-build.txt'])
     run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onedir','--windowed','--name','Convertitore',
          '--paths',ROOT/'app','--collect-all','rawpy','--collect-all','py7zr','--collect-all','pillow_heif','--collect-all','pymupdf',
-         '--hidden-import','PyQt6.QtSvg','--hidden-import','PyQt6.QtNetwork','--hidden-import','process_worker','--hidden-import','operations',
+         '--hidden-import','PyQt6.QtSvg','--hidden-import','PyQt6.QtNetwork','--hidden-import','cryptography','--hidden-import','pypdf._crypt_providers._cryptography','--hidden-import','process_worker','--hidden-import','operations',
          '--add-binary',str(ROOT/'app/native/file_hash.dll')+';native',
          '--add-data',str(ROOT/'app/assets')+';assets',ROOT/'app/main.py'])
     collect(ROOT/'build/third-party')
